@@ -1,5 +1,7 @@
 # U-Boot for SNR-CPE-ME2-SFP (MT7621)
 
+[Русский README](README.ru.md)
+
 Fork of [ec-/u-boot-mt7621](https://github.com/ec-/u-boot-mt7621) with board support
 for the **SNR-CPE-ME2-SFP** router (MT7621, 256 MB RAM, 16 MB stock /
 32 MB upgraded SPI NOR) running KeeneticOS, plus an extended HTTP recovery.
