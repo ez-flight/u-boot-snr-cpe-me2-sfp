@@ -130,8 +130,29 @@
 #endif
 
 #define CFG_BOOTLOADER_SIZE	0x30000 // SNR: "U-Boot" 0x0-0x30000
-#define CFG_BOOTENV_SIZE	0x10000 // SNR: "U-Config" 0x30000-0x40000 (не пишем)
+#define CFG_BOOTENV_SIZE	0x10000 // SNR: "U-Config" 0x30000-0x40000
 
+#if defined (ON_BOARD_16M_FLASH_COMPONENT)
+/* SNR-CPE-ME2-SFP, stock 16MB layout:
+ * u-boot 0x0-0x30000, config 0x30000-0x40000,
+ * factory 0x40000-0x50000, firmware 0x50000-0x1000000
+ * (no Config_1/Dump partitions) */
+#define CFG_CONFIG_SIZE		0 // not present on 16MB stock layout
+#define CFG_TPLINK_SIZE		0 // not present on 16MB stock layout
+#define CFG_MISC_SIZE		0
+#define CFG_RADIO_SIZE		0x10000 // SNR: "factory"/RF-EEPROM 0x40000-0x50000
+
+#define CFG_BOOTLOADER_OFFSET 0x000000
+#define CFG_BOOTENV_OFFSET    0x030000
+#define CFG_KERNEL_OFFSET     0x050000 // SNR: "firmware" start
+#define CFG_CONFIG_OFFSET     0
+#define CFG_TPLINK_OFFSET     0
+#define CFG_RADIO_OFFSET      0x040000 // factory/RF-EEPROM
+
+/* end of "firmware" partition (kernel+rootfs) */
+#define CFG_MAX_ROOTFS_OFFSET CFG_FLASH_SIZE
+#else
+/* SNR-CPE-ME2-SFP, Keenetic 32MB layout */
 #define CFG_CONFIG_SIZE		0x40000 // SNR: Keenetic "Config_1"
 #define CFG_TPLINK_SIZE		0x10000 // SNR: Keenetic "Dump" (цель-заглушка)
 
@@ -142,13 +163,13 @@
 #define CFG_BOOTENV_OFFSET    0x030000
 #define CFG_KERNEL_OFFSET     0x050000 // SNR: "Kernel"/"Firmware" начало
 
-/* SNR-CPE-ME2-SFP, flash 32MB */
 #define CFG_CONFIG_OFFSET    0x1E70000 // Keenetic Config_1
 #define CFG_TPLINK_OFFSET    0x1FF0000 // Keenetic Dump
 #define CFG_RADIO_OFFSET     0x040000  // RF-EEPROM
 
 /* конец раздела "Firmware" (kernel+rootfs) */
 #define CFG_MAX_ROOTFS_OFFSET 0x1E70000
+#endif
 
 #define CFG_ENV_ADDR		(CFG_FLASH_BASE + CFG_BOOTLOADER_SIZE)
 #define CFG_KERN_ADDR		(CFG_FLASH_BASE + CFG_KERNEL_OFFSET)

@@ -21,6 +21,19 @@ running KeeneticOS, plus an extended HTTP recovery.
 - 32 MB flash support enabled for MT7621 (upstream limited it to RT3052 MP2).
 - Board profile: `profiles/snr_cpe_me2_sfp_config`.
 
+## Flash layout variants
+
+Two layouts are supported, selected by the board profile:
+
+| Profile | Flash | Layout |
+|---|---|---|
+| `profiles/snr_cpe_me2_sfp_config` | 32 MB | Keenetic: U-Boot / U-Config / RF-EEPROM / Firmware / Config_1 / Dump |
+| `profiles/snr_cpe_me2_sfp_16m_config` | 16 MB | Stock SNR: u-boot / config / factory / firmware |
+
+On the 16 MB build the Config_1/Dump upload forms and download links are absent
+and the full-flash size is 16777216 bytes. The 16 MB web UI lives in
+`httpd/vendors/snr16/` and is selected with `make HTTPD_VENDOR=snr16`.
+
 ## Extended HTTP recovery
 
 The web recovery (http://192.168.1.1, static IP, no DHCP) additionally provides:
@@ -40,11 +53,14 @@ device. Keep a UART adapter ready.
 
 ```
 export PATH=/path/to/mips-2021.02/bin:$PATH   # Bootlin musl toolchain
-cp profiles/snr_cpe_me2_sfp_config uboot-5.x.x.x/.config
+cp profiles/snr_cpe_me2_sfp_config uboot-5.x.x.x/.config   # or snr_cpe_me2_sfp_16m_config
 cd uboot-5.x.x.x
-make menuconfig   # Exit -> Save (required)
-make
+make oldconfig
+make            # add HTTPD_VENDOR=snr16 for the 16MB build
 ```
+
+Note: the build breaks if the source path contains spaces — build from a
+space-free path.
 
 Result: `uboot-5.x.x.x/uboot.bin` (must fit into 0x30000 = 192 KB).
 

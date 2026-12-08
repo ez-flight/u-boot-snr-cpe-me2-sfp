@@ -66,9 +66,13 @@ static const struct httpd_dump_part httpd_dump_parts[] = {
 	{ "uboot",     CFG_BOOTLOADER_OFFSET, CFG_BOOTLOADER_SIZE },
 	{ "uconfig",   CFG_BOOTENV_OFFSET,    CFG_BOOTENV_SIZE    },
 	{ "eeprom",    CFG_RADIO_OFFSET,      CFG_RADIO_SIZE      },
-	{ "firmware",  CFG_KERNEL_OFFSET,     (CFG_CONFIG_OFFSET - CFG_KERNEL_OFFSET) },
+	{ "firmware",  CFG_KERNEL_OFFSET,     (CFG_MAX_ROOTFS_OFFSET - CFG_KERNEL_OFFSET) },
+#if CFG_CONFIG_SIZE > 0
 	{ "config1",   CFG_CONFIG_OFFSET,     CFG_CONFIG_SIZE     },
+#endif
+#if CFG_TPLINK_SIZE > 0
 	{ "dump",      CFG_TPLINK_OFFSET,     CFG_TPLINK_SIZE     },
+#endif
 	{ "fullflash", 0,                     CFG_FLASH_SIZE      },
 };
 

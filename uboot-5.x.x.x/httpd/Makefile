@@ -16,4 +16,4 @@ include $(TOPDIR)/end.mk
 fs.c:	$(obj)fsdata.c
 
 $(obj)fsdata.c:
-	bash vendors/makefsdatac $(obj)fsdata.c
+	bash vendors/makefsdatac $(obj)fsdata.c $(HTTPD_VENDOR)

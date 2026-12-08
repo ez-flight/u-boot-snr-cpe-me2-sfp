@@ -1,0 +1,106 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>U-Boot HTTP Recovery</title>
+	<link rel="stylesheet" href="style.css">
+</head>
+<body>
+	<div id="m">
+		<h1>U-Boot для MT7621</h1>
+		<button class="cl bt">U-BOOT</button>
+		<div class="ct">
+			<form method="post" enctype="multipart/form-data">
+				<input type="file" name="uboot">
+				<input type="submit" value="Обновить U-Boot">
+			</form>
+		</div>
+		<button class="cl">ПРОШИВКА</button>
+		<div class="ct">
+			<form method="post" enctype="multipart/form-data">
+				<input type="file" name="firmware">
+				<input type="submit" value="Обновить прошивку">
+			</form>
+		</div>
+		<button class="cl">RF-EEPROM</button>
+		<div class="ct">
+			<form method="post" enctype="multipart/form-data">
+				<input type="file" name="radio">
+				<input type="submit" value="Записать RF-EEPROM">
+			</form>
+		</div>
+		<button class="cl">U-CONFIG</button>
+		<div class="ct">
+			<form method="post" enctype="multipart/form-data">
+				<input type="file" name="uconfig">
+				<input type="submit" value="Записать U-Config">
+			</form>
+		</div>
+		<button class="cl rr">FULL FLASH</button>
+		<div class="ct">
+			<form method="post" enctype="multipart/form-data">
+				<input type="file" name="fullflash">
+				<input type="submit" value="Записать полный дамп">
+			</form>
+			<div class="i e"><strong>ВНИМАНИЕ!</strong> Запись полного дампа перезаписывает ВСЮ флеш-память (16 МБ), включая U-Boot. Файл должен быть ровно 16777216 байт.</div>
+		</div>
+		<button class="cl ir">INITRAMFS</button>
+		<div class="ct">
+			<form method="post" enctype="multipart/form-data">
+				<input type="file" name="initramfs">
+				<input type="submit" value="Загрузить InitRAMFS">
+			</form>
+		</div>
+		<button class="cl rr">СБРОС ROOTFS</button>
+		<div class="ct">
+			<form method="post" enctype="application/x-www-form-urlencoded">
+				<input type="hidden" name= "rootfs_reset" value="1">
+				<input type="submit" value="Сбросить ROOTFS">
+			</form>
+		</div>
+		<button class="cl">BACKUP</button>
+		<div class="ct">
+			<ul>
+				<li><a href="/dump/uboot" download>U-Boot</a> (192 КБ)</li>
+				<li><a href="/dump/uconfig" download>U-Config</a> (64 КБ)</li>
+				<li><a href="/dump/eeprom" download>RF-EEPROM</a> (64 КБ)</li>
+				<li><a href="/dump/firmware" download>Firmware (Kernel + RootFS)</a></li>
+				<li><a href="/dump/fullflash" download>Full Flash</a> (16 МБ)</li>
+			</ul>
+		</div>
+		<div class="i w">
+			<strong>ПРЕДУПРЕЖДЕНИЯ</strong>
+			<ul>
+				<li>не выключайте питание устройства во время обновления</li>
+				<li>если всё пройдёт успешно, устройство перезагрузится</li>
+				<li>загружать можно любой файл, поэтому <u>убедитесь, что выбрали правильный образ прошивки для вашего устройства</u></li>
+				<li>обновление раздела <b>U-Boot</b> — очень опасная операция и может повредить устройство!</li>
+			</ul>
+		</div>
+	</div>
+	<script>
+		var coll = document.getElementsByClassName( "cl" );
+		var i;
+		for (i = 0; i < coll.length; i++) {
+			coll[i].addEventListener("click", function() {
+				var content = this.nextElementSibling;
+				if (content.style.display !== "block") {
+					content.style.display = "block";
+					this.classList.add("active"); 
+				}
+				var cl = document.getElementsByClassName( "cl" );
+				var n;
+				for (n = 0; n < cl.length; n++) {
+					var ct = cl[n].nextElementSibling;
+					if ( ct != content ) {
+						cl[n].classList.remove("active");
+						ct.style.display = "none";
+					}
+				}
+			}
+		);
+		}
+	</script>
+</body>
+</html>
