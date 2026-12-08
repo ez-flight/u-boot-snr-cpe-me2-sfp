@@ -1,136 +1,75 @@
-                  Ralink/MediaTek U-Boot for MT7621 MIPS SoC
-                     Based on MediaTek SDK 5.0.1.0
+# U-Boot for SNR-CPE-ME2-SFP (MT7621)
 
-#### Info
+Fork of [ec-/u-boot-mt7621](https://github.com/ec-/u-boot-mt7621) with board support
+for the **SNR-CPE-ME2-SFP** router (MT7621, 256 MB RAM, 32 MB SPI NOR EN25QH128)
+running KeeneticOS, plus an extended HTTP recovery.
 
-This is a fork of [db260179/u-boot-mt7621](https://gitlab.com/db260179/u-boot-mt7621)
+## Board support
 
-- Stripped almost everything except MT7621+SPI flash boot code
-- Focused mostly on supporting specific HW (TP-Link Archer AX23)
-- Slightly updated toolchain and menuconfig
-- Much enhanced Web Recovery functionality, additional integrity checks for uploaded data
-- More WAN/LAN Port Mapping options for Multi-WAN configurations
-- Code speed/size optimizations
+- Flash layout matched to Keenetic partitions:
+  - `U-Boot`    0x000000–0x030000
+  - `U-Config`  0x030000–0x040000 (U-Boot environment)
+  - `RF-EEPROM` 0x040000–0x050000 (factory calibration — handle with care!)
+  - `Firmware`  0x050000–0x1E70000 (Kernel + RootFS)
+  - `Config_1`  0x1E70000–0x1FF0000
+  - `Dump`      0x1FF0000–0x2000000
+- MT7530 VLAN matrix forced to `WLLLL` (WAN on P0), as stock — without it the
+  switch does not pass CPU<->port frames and the network in U-Boot is dead.
+- XHCI PLL is always initialized (`config_usb_mtk_xhci`): the vendor KeeneticOS
+  kernel panics with "clocks are not stable" otherwise. The U-Boot USB stack
+  itself stays disabled.
+- 32 MB flash support enabled for MT7621 (upstream limited it to RT3052 MP2).
+- Board profile: `profiles/snr_cpe_me2_sfp_config`.
 
-#### Main Features
+## Flash layout variants
 
-1. Press and hold the WPS button on Power-On for 2~3 sec, this will switch to Web Recovery mode. Set your Ethernet
-   ipv4 to 192.168.1.2, subnet mask 255.255.255.0 and gateway 192.168.1.1.
+Two layouts are supported, selected by the board profile:
 
-2. Go to 192.168.1.1 from any browser and update specific partition you want.
+| Profile | Flash | Layout |
+|---|---|---|
+| `profiles/snr_cpe_me2_sfp_config` | 32 MB | Keenetic: U-Boot / U-Config / RF-EEPROM / Firmware / Config_1 / Dump |
+| `profiles/snr_cpe_me2_sfp_16m_config` | 16 MB | Stock SNR: u-boot / config / factory / firmware |
 
-3. Press and hold the WPS button on Power-On for 5~6 seconds to perform factory reset for OpenWrt-based firmwares
+On the 16 MB build the Config_1/Dump upload forms and download links are absent
+and the full-flash size is 16777216 bytes. The 16 MB web UI lives in
+`httpd/vendors/snr16/` and is selected with `make HTTPD_VENDOR=snr16`.
 
-<img src="index.png">
+## Extended HTTP recovery
 
-NOTE:
-- U-Boot will perform switch to Web Recovery mode on flash content integrity fail.
-- Alert LED(s) is blinking in Recovery mode and on erasing/flashing.
+The web recovery (http://192.168.1.1, static IP, no DHCP) additionally provides:
 
-#### Quick Start (GitHub-specific)
+- **Backup / download** of every partition and the full 32 MB flash dump:
+  `/dump/uboot`, `/dump/uconfig`, `/dump/eeprom`, `/dump/firmware`,
+  `/dump/config1`, `/dump/dump`, `/dump/fullflash`
+- **Writing** U-Config and a **full flash dump** (exactly 33554432 bytes) via web,
+  in addition to the stock U-Boot / Firmware / Config / Dump / RF-EEPROM /
+  InitRAMFS uploads.
+- Russian UI.
 
-- fork this repo
-- go to 'Build Custom U-Boot' action
-- select desired options (boot delay, lan/wan port mapping etc.)
-- run action and download artifacts
+**WARNING**: writing U-Boot or a full flash dump over the web can brick the
+device. Keep a UART adapter ready.
 
-#### Preparing Toolchain
+## Build
 
-- extract 'toolchain/mips-2021.02.tar.xz' to ~/ (tar -xvf toolchain/mips-2021.02.tar.xz -C ~/)
-
-#### Build Instructions
-
-- Copy appropriate '.config' file (e.g. profiles/TP-LINK/ARCHER-AX23/.config)
-  to 'uboot-5.x.x.x' dir.
-- Goto 'uboot-5.x.x.x' dir.
-- Run 'make menuconfig', choose [Exit] and confirm [Save]. This is important step!
-- Run 'make'.
-- Use image file 'uboot.bin'.
-
-To clean U-Boot tree:
-- Run 'make distclean'.
-
-#### Build for new Boards
-
-- Goto 'uboot-5.x.x.x' dir.
-- Run 'make menuconfig'.
-- Select SoC, Ram, Flash type for your board. See some .config from profiles, you will get the general idea.
-- Choose [Exit] and confirm [Save] then run 'make'.
-
-NOTE:
-1. Before building for a new board, know the GPIO number for reset, leds and configure them
-   properly during 'make menuconfig'. Extra careful with the reset button (GPIO_BTN_RESET).
-2. It's better to configure UART baud rate same as your stock firmware 115200 or 57600.
-3. All profiles has disabled option "Enable all Ethernet PHY" to prevent LAN-WAN
-   spoofing (EPHY will be enabled later in FW logic). To force enable EPHY (e.g. for
-   use OpenWRT/PandoraBox), select option "Enable all Ethernet PHY".
-4. See if your board's spi or nand flash chip is listed on here 'uboot-5.x.x.x/drivers/spi_flash.c' (281 line)
-   or 'uboot-5.x.x.x/drivers/nand/nand_device_list.h'. Don't risk it if your flash chip is not on the list.
-
-#### Flash Instructions
-
-Take a backup of the current u-boot partition (`mtd0`):
-
-  ```
-  root@OpenWrt:/tmp# dd if=/dev/mtd0 of=uboot_orig.bin
-  256+0 records in
-  256+0 records out
-  ```
-
-Transfer the backup off the device and to a safe place:
-
-  ```
-  me@laptop:~# scp root@192.168.1.1:/tmp/uboot_orig.bin .
-  uboot_orig.bin                                100%  128KB 128.0KB/s   00:00
-  ```
-
-**Beware**: This step may differ for other devices. I'm using TP-Link TL-MR3220v2 and it uses the first 64 KiB block to store compressed U-Boot image. In the second 64 KiB block they store additional information like MAC address, model number and WPS pin number. This means the old backup is bigger than the new one we're going to flash. To store the old settings we're going to modify only the compressed U-Boot image and leave the additional information intact. To do that, take a copy of the original file, and copy the new image over it without truncating the leftover bytes:
-
-  ```
-  root@OpenWrt:/tmp# cp uboot_orig.bin uboot_new.bin
-  root@OpenWrt:/tmp# dd if=uboot_for_tp-link_tl-mr3220_v2.bin of=uboot_new.bin conv=notrunc
-  128+0 records in
-  128+0 records out
-  ```
-
-**Danger**: This is the point of no return, if you have any errors or problems, please revert the original image at any time using:
-
-  ```
-  root@OpenWrt:/tmp# mtd write uboot_orig.bin "u-boot"
-  Unlocking u-boot ...
-
-  Writing from uboot_orig.bin to u-boot ...
-  ```
-
-Now, to actually flash the new image, run:
-
-  ```
-  root@OpenWrt:/tmp# mtd write uboot_new.bin "u-boot"
-  Unlocking u-boot ...
-
-  Writing from uboot_new.bin to u-boot ...
-  ```
-
-To verify that the image was flashed correctly, you should verify it:
-
-  ```
-  root@OpenWrt:/tmp# mtd verify uboot_new.bin "u-boot"
-  Verifying u-boot against uboot_new.bin ...
-  a80c3a8683345a3fb311555c5d4194c5 - u-boot
-  a80c3a8683345a3fb311555c5d4194c5 - uboot_new.bin
-  Success
-  ```
-
-- Upload appropriate U-Boot image file to router's /tmp dir (e.g. via WinSCP or just wget it by creating a local http server).
-- Check U-Boot image checksum and compare with uboot.md5:
 ```
-md5sum /tmp/uboot.bin
+export PATH=/path/to/mips-2021.02/bin:$PATH   # Bootlin musl toolchain
+cp profiles/snr_cpe_me2_sfp_config uboot-5.x.x.x/.config   # or snr_cpe_me2_sfp_16m_config
+cd uboot-5.x.x.x
+make oldconfig
+make            # add HTTPD_VENDOR=snr16 for the 16MB build
 ```
 
-Double check the boot partition name 'Bootloader' by 'cat /proc/mtd', usually it's on /dev/mtd0 or sometimes mtd1.
-- Reboot router.
+Note: the build breaks if the source path contains spaces — build from a
+space-free path.
 
-                             WARNING
+Result: `uboot-5.x.x.x/uboot.bin` (must fit into 0x30000 = 192 KB).
 
-- Do not remove power supply during flash U-Boot!!!
-- Device may be bricked due to your incorrect actions!!!
+## Recovery usage
+
+1. Set a static IP on your PC, e.g. 192.168.1.2/24 (the bootloader has no DHCP).
+2. Enter recovery, open http://192.168.1.1.
+3. BACKUP section: download any partition or the full flash dump as `.bin`.
+
+## License
+
+Same as upstream (GPL-2.0, see COPYING).
