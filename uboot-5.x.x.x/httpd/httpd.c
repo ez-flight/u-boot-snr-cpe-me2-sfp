@@ -55,6 +55,27 @@ static char eol2[5] = { 0x0d, 0x0a, 0x0d, 0x0a, 0x00 };
 
 static char *boundary_value;
 
+// /dump/<name> download support
+struct httpd_dump_part {
+	const char *name;
+	unsigned long offset;
+	unsigned long size;
+};
+
+static const struct httpd_dump_part httpd_dump_parts[] = {
+	{ "uboot",     CFG_BOOTLOADER_OFFSET, CFG_BOOTLOADER_SIZE },
+	{ "uconfig",   CFG_BOOTENV_OFFSET,    CFG_BOOTENV_SIZE    },
+	{ "eeprom",    CFG_RADIO_OFFSET,      CFG_RADIO_SIZE      },
+	{ "firmware",  CFG_KERNEL_OFFSET,     (CFG_CONFIG_OFFSET - CFG_KERNEL_OFFSET) },
+	{ "config1",   CFG_CONFIG_OFFSET,     CFG_CONFIG_SIZE     },
+	{ "dump",      CFG_TPLINK_OFFSET,     CFG_TPLINK_SIZE     },
+	{ "fullflash", 0,                     CFG_FLASH_SIZE      },
+};
+
+static char httpd_dump_header[192];
+static int httpd_dump_hdr_len = 0;
+static int httpd_dump_hdr_pending = 0;
+
 // str to int
 static int atoi(const char *s){
 	int i = 0;
@@ -93,6 +114,7 @@ static void httpd_state_reset(void){
 
 	data_start_found = 0;
 	post_packet_counter = 0;
+	httpd_dump_hdr_pending = 0;
 
 	if(boundary_value){
 		free(boundary_value);
@@ -179,8 +201,20 @@ static int httpd_findandstore_firstchunk(void){
 								webfailsafe_upgrade_type = WEBFAILSAFE_UPGRADE_TYPE_INITRAMFS;
 #endif
 							} else {
-								printf("*** ERROR: input name not found!\n");
-								return(0);
+								end = (char *)strstr( (char *)start, "name=\"uconfig\"" );
+								if ( end ) {
+									printf( "Upgrade type: U-CONFIG\n" );
+									webfailsafe_upgrade_type = WEBFAILSAFE_UPGRADE_TYPE_UCONFIG;
+								} else {
+									end = (char *)strstr( (char *)start, "name=\"fullflash\"" );
+									if ( end ) {
+										printf( "Upgrade type: FULLFLASH\n" );
+										webfailsafe_upgrade_type = WEBFAILSAFE_UPGRADE_TYPE_FULLFLASH;
+									} else {
+										printf("*** ERROR: input name not found!\n");
+										return(0);
+									}
+								}
 							}
 						}
 					}
@@ -234,6 +268,16 @@ static int httpd_findandstore_firstchunk(void){
 				} else if ( webfailsafe_upgrade_type == WEBFAILSAFE_UPGRADE_TYPE_TPLINK ) {
 					if ( hs->upload_total != CFG_TPLINK_SIZE ) {
 						printf( "*** ERROR: wrong TPLink file size, should be %d bytes.\n", CFG_TPLINK_SIZE );
+						webfailsafe_upload_failed = 1;
+					}
+				} else if ( webfailsafe_upgrade_type == WEBFAILSAFE_UPGRADE_TYPE_UCONFIG ) {
+					if ( hs->upload_total != CFG_BOOTENV_SIZE ) {
+						printf( "*** ERROR: wrong U-Config file size, should be %d bytes.\n", CFG_BOOTENV_SIZE );
+						webfailsafe_upload_failed = 1;
+					}
+				} else if ( webfailsafe_upgrade_type == WEBFAILSAFE_UPGRADE_TYPE_FULLFLASH ) {
+					if ( hs->upload_total != (int)CFG_FLASH_SIZE ) {
+						printf( "*** ERROR: wrong full flash dump size, should be %d bytes.\n", CFG_FLASH_SIZE );
 						webfailsafe_upload_failed = 1;
 					}
 				} else if (webfailsafe_upgrade_type == WEBFAILSAFE_UPGRADE_TYPE_FIRMWARE || webfailsafe_upgrade_type == WEBFAILSAFE_UPGRADE_TYPE_INITRAMFS) {
@@ -506,6 +550,31 @@ void httpd_appcall(void){
 					printf("Request for: ");
 					printf("%s\n", &uip_appdata[4]);
 
+					// request for /dump/<partition>
+					if(strncmp((const char *)&uip_appdata[4], "/dump/", 6) == 0){
+						const char *pname = (const char *)&uip_appdata[10];
+						int p;
+						for(p = 0; p < (int)(sizeof(httpd_dump_parts)/sizeof(httpd_dump_parts[0])); p++){
+							if(strcmp(pname, httpd_dump_parts[p].name) == 0){
+								httpd_dump_hdr_len = sprintf(httpd_dump_header,
+									"HTTP/1.0 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=\"%s.bin\"\r\nContent-Length: %lu\r\n\r\n",
+									httpd_dump_parts[p].name, httpd_dump_parts[p].size);
+								hs->dataptr = (u8_t *)(CFG_FLASH_BASE + httpd_dump_parts[p].offset);
+								hs->upload = (unsigned int)httpd_dump_parts[p].size;
+								httpd_dump_hdr_pending = 1;
+								printf("Dump partition '%s' (%lu bytes)\n", httpd_dump_parts[p].name, httpd_dump_parts[p].size);
+								uip_send(httpd_dump_header, httpd_dump_hdr_len);
+								return;
+							}
+						}
+						printf("*** ERROR: unknown dump partition!\n");
+						fs_open(file_404_html.name, &fsfile);
+						hs->dataptr = (u8_t *)fsfile.data;
+						hs->upload = fsfile.len;
+						uip_send(hs->dataptr, (hs->upload > uip_mss() ? uip_mss() : hs->upload));
+						return;
+					}
+
 					// request for /
 					if(uip_appdata[4] == ISO_slash && uip_appdata[5] == 0){
 						fs_open(file_index_html.name, &fsfile);
@@ -672,6 +741,13 @@ void httpd_appcall(void){
 				// if we are in STATE_FILE_REQUEST state
 				if(hs->state == STATE_FILE_REQUEST){
 
+					// dump header acknowledged -> start sending data
+					if(httpd_dump_hdr_pending){
+						httpd_dump_hdr_pending = 0;
+						uip_send(hs->dataptr, (hs->upload > uip_mss() ? uip_mss() : hs->upload));
+						return;
+					}
+
 					// data which we send last time was received (we got ACK)
 					// if we send everything last time -> gently close the connection
 					if(hs->upload <= uip_mss()){
@@ -709,8 +785,12 @@ void httpd_appcall(void){
 
 				// if we are in STATE_FILE_REQUEST state
 				if(hs->state == STATE_FILE_REQUEST){
-					// send again chunk of data without changing pointer and length of data left to send
-					uip_send(hs->dataptr, (hs->upload > uip_mss() ? uip_mss() : hs->upload));
+					if(httpd_dump_hdr_pending){
+						uip_send(httpd_dump_header, httpd_dump_hdr_len);
+					} else {
+						// send again chunk of data without changing pointer and length of data left to send
+						uip_send(hs->dataptr, (hs->upload > uip_mss() ? uip_mss() : hs->upload));
+					}
 				}
 
 				return;

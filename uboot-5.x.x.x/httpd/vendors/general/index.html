@@ -8,71 +8,90 @@
 </head>
 <body>
 	<div id="m">
-		<h1>U-Boot for MT7621</h1>
+		<h1>U-Boot для MT7621</h1>
 		<button class="cl bt">U-BOOT</button>
 		<div class="ct">
 			<form method="post" enctype="multipart/form-data">
 				<input type="file" name="uboot">
-				<input type="submit" value="Update U-Boot">
+				<input type="submit" value="Обновить U-Boot">
 			</form>
 		</div>
-		<button class="cl">FIRMWARE</button>
+		<button class="cl">ПРОШИВКА</button>
 		<div class="ct">
 			<form method="post" enctype="multipart/form-data">
 				<input type="file" name="firmware">
-				<input type="submit" value="Update Firmware">
+				<input type="submit" value="Обновить прошивку">
 			</form>
 		</div>
 		<button class="cl">CONFIG</button>
 		<div class="ct">
 			<form method="post" enctype="multipart/form-data">
 				<input type="file" name="config">
-				<input type="submit" value="Update Config">
+				<input type="submit" value="Обновить конфигурацию">
 			</form>
 		</div>
-		<button class="cl">TPLINK</button>
+		<button class="cl">DUMP</button>
 		<div class="ct">
 			<form method="post" enctype="multipart/form-data">
 				<input type="file" name="tplink">
-				<input type="submit" value="Update TPLink">
+				<input type="submit" value="Записать Dump">
 			</form>
 		</div>
-		<button class="cl">RADIO/ART</button>
+		<button class="cl">RF-EEPROM</button>
 		<div class="ct">
 			<form method="post" enctype="multipart/form-data">
 				<input type="file" name="radio">
-				<input type="submit" value="Update Radio">
+				<input type="submit" value="Записать RF-EEPROM">
 			</form>
+		</div>
+		<button class="cl">U-CONFIG</button>
+		<div class="ct">
+			<form method="post" enctype="multipart/form-data">
+				<input type="file" name="uconfig">
+				<input type="submit" value="Записать U-Config">
+			</form>
+		</div>
+		<button class="cl rr">FULL FLASH</button>
+		<div class="ct">
+			<form method="post" enctype="multipart/form-data">
+				<input type="file" name="fullflash">
+				<input type="submit" value="Записать полный дамп">
+			</form>
+			<div class="i e"><strong>ВНИМАНИЕ!</strong> Запись полного дампа перезаписывает ВСЮ флеш-память (32 МБ), включая U-Boot. Файл должен быть ровно 33554432 байта.</div>
 		</div>
 		<button class="cl ir">INITRAMFS</button>
 		<div class="ct">
 			<form method="post" enctype="multipart/form-data">
 				<input type="file" name="initramfs">
-				<input type="submit" value="Upload InitRAMFS">
+				<input type="submit" value="Загрузить InitRAMFS">
 			</form>
 		</div>
-		<button class="cl rr">ROOTFS RESET</button>
+		<button class="cl rr">СБРОС ROOTFS</button>
 		<div class="ct">
 			<form method="post" enctype="application/x-www-form-urlencoded">
 				<input type="hidden" name= "rootfs_reset" value="1">
-				<input type="submit" value="Reset ROOTFS">
+				<input type="submit" value="Сбросить ROOTFS">
 			</form>
 		</div>
-<!--
 		<button class="cl">BACKUP</button>
 		<div class="ct">
-			<form method="post" action="dump.html">
-				<input type="submit" value="Save full flash dump">
-			</form>
-		</div>
--->
-		<div class="i w">
-			<strong>WARNINGS</strong>
 			<ul>
-				<li>do not power off the device during update</li>
-				<li>if everything goes well, the device will restart</li>
-				<li>you can upload whatever you want, so <u>be sure that you choose proper firmware image for your device</u></li>
-				<li>updating <b>U-Boot</b> partition is a very dangerous operation and may damage your device!</li>
+				<li><a href="/dump/uboot" download>U-Boot</a> (192 КБ)</li>
+				<li><a href="/dump/uconfig" download>U-Config</a> (64 КБ)</li>
+				<li><a href="/dump/eeprom" download>RF-EEPROM</a> (64 КБ)</li>
+				<li><a href="/dump/firmware" download>Firmware (Kernel + RootFS)</a></li>
+				<li><a href="/dump/config1" download>Config_1</a> (256 КБ)</li>
+				<li><a href="/dump/dump" download>Dump</a> (64 КБ)</li>
+				<li><a href="/dump/fullflash" download>Full Flash</a> (32 МБ)</li>
+			</ul>
+		</div>
+		<div class="i w">
+			<strong>ПРЕДУПРЕЖДЕНИЯ</strong>
+			<ul>
+				<li>не выключайте питание устройства во время обновления</li>
+				<li>если всё пройдёт успешно, устройство перезагрузится</li>
+				<li>загружать можно любой файл, поэтому <u>убедитесь, что выбрали правильный образ прошивки для вашего устройства</u></li>
+				<li>обновление раздела <b>U-Boot</b> — очень опасная операция и может повредить устройство!</li>
 			</ul>
 		</div>
 	</div>
@@ -81,22 +100,22 @@
 		var i;
 		for (i = 0; i < coll.length; i++) {
 			coll[i].addEventListener("click", function() {
-					var content = this.nextElementSibling;
-					if (content.style.display !== "block") {
-						content.style.display = "block";
-						this.classList.add("active"); 
-					}
-					var cl = document.getElementsByClassName( "cl" );
-					var n;
-					for (n = 0; n < cl.length; n++) {
-						var ct = cl[n].nextElementSibling;
-						if ( ct != content ) {
-							cl[n].classList.remove("active");
-							ct.style.display = "none";
-						}
+				var content = this.nextElementSibling;
+				if (content.style.display !== "block") {
+					content.style.display = "block";
+					this.classList.add("active"); 
+				}
+				var cl = document.getElementsByClassName( "cl" );
+				var n;
+				for (n = 0; n < cl.length; n++) {
+					var ct = cl[n].nextElementSibling;
+					if ( ct != content ) {
+						cl[n].classList.remove("active");
+						ct.style.display = "none";
 					}
 				}
-			);
+			}
+		);
 		}
 	</script>
 </body>

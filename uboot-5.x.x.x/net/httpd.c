@@ -99,6 +99,12 @@ int do_http_upgrade(const ulong size, const int upgrade_type) {
 		// TODO: check signature (correct partition table, etc.)
 		printf( "\n\n****************************\n*    TPLINK  UPGRADING    *\n* DO NOT POWER OFF DEVICE! *\n****************************\n\n" );
 		return (flash_erase_write(data, CFG_TPLINK_OFFSET, CFG_TPLINK_SIZE ));
+	} else if (upgrade_type == WEBFAILSAFE_UPGRADE_TYPE_UCONFIG) {
+		printf( "\n\n****************************\n*   U-CONFIG UPGRADING    *\n* DO NOT POWER OFF DEVICE! *\n****************************\n\n" );
+		return ( flash_erase_write(data, CFG_BOOTENV_OFFSET, CFG_BOOTENV_SIZE ) );
+	} else if (upgrade_type == WEBFAILSAFE_UPGRADE_TYPE_FULLFLASH) {
+		printf( "\n\n****************************\n*   FULL FLASH WRITING    *\n* DO NOT POWER OFF DEVICE! *\n****************************\n\n" );
+		return ( flash_erase_write(data, 0, CFG_FLASH_SIZE ) );
 	} else if (upgrade_type == WEBFAILSAFE_UPGRADE_TYPE_INITRAMFS) {
 		// TODO: check signature (correct image header, data must be equal to header size?)
 		char *argv[2], buf[12];
