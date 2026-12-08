@@ -1,0 +1,8 @@
+uboot-5.x.x.x/build/
+uboot-5.x.x.x/.config
+uboot-5.x.x.x/.config.old
+uboot-5.x.x.x/autoconf.h
+uboot-5.x.x.x/System.map
+uboot-5.x.x.x/u-boot
+uboot-5.x.x.x/u-boot.map
+uboot-5.x.x.x/uboot.bin

@@ -129,29 +129,29 @@
 #define CFG_FLASH_SIZE		(0x2000000)
 #endif
 
-#define CFG_BOOTLOADER_SIZE	0x30000 // default size (192k)
-#define CFG_BOOTENV_SIZE	0x10000 // 64k, u-boot environment configuration
+#define CFG_BOOTLOADER_SIZE	0x30000 // SNR: "U-Boot" 0x0-0x30000
+#define CFG_BOOTENV_SIZE	0x10000 // SNR: "U-Config" 0x30000-0x40000 (не пишем)
 
-#define CFG_CONFIG_SIZE		0x10000 // "config" partition
-#define CFG_TPLINK_SIZE		0x40000 // "tplink" partition
+#define CFG_CONFIG_SIZE		0x40000 // SNR: Keenetic "Config_1"
+#define CFG_TPLINK_SIZE		0x10000 // SNR: Keenetic "Dump" (цель-заглушка)
 
-#define CFG_MISC_SIZE		(CFG_CONFIG_SIZE + CFG_TPLINK_SIZE) // 320k other partitions (config, etc), before radio
-#define CFG_RADIO_SIZE		0x10000 // 64k, calibration data, at the end of the flash
+#define CFG_MISC_SIZE		(CFG_CONFIG_SIZE + CFG_TPLINK_SIZE) // только для бюджета upload-лимита
+#define CFG_RADIO_SIZE		0x10000 // SNR: "RF-EEPROM" 0x40000-0x50000 (заводская калибровка!)
 
 #define CFG_BOOTLOADER_OFFSET 0x000000
-#define CFG_BOOTENV_OFFSET    (CFG_BOOTLOADER_OFFSET + CFG_BOOTLOADER_SIZE)
-#define CFG_KERNEL_OFFSET     (CFG_BOOTENV_OFFSET + CFG_BOOTENV_SIZE)
+#define CFG_BOOTENV_OFFSET    0x030000
+#define CFG_KERNEL_OFFSET     0x050000 // SNR: "Kernel"/"Firmware" начало
 
-/* TP-Link specific */
-#define CFG_CONFIG_OFFSET    0xFA0000
-#define CFG_TPLINK_OFFSET    0xFB0000
-#define CFG_RADIO_OFFSET     0xFF0000
+/* SNR-CPE-ME2-SFP, flash 32MB */
+#define CFG_CONFIG_OFFSET    0x1E70000 // Keenetic Config_1
+#define CFG_TPLINK_OFFSET    0x1FF0000 // Keenetic Dump
+#define CFG_RADIO_OFFSET     0x040000  // RF-EEPROM
 
-/* Max potential rootfs offset plus one flash sector */
-#define CFG_MAX_ROOTFS_OFFSET CFG_CONFIG_OFFSET
+/* конец раздела "Firmware" (kernel+rootfs) */
+#define CFG_MAX_ROOTFS_OFFSET 0x1E70000
 
 #define CFG_ENV_ADDR		(CFG_FLASH_BASE + CFG_BOOTLOADER_SIZE)
-#define CFG_KERN_ADDR		(CFG_FLASH_BASE + (CFG_BOOTLOADER_SIZE + CFG_BOOTENV_SIZE))
+#define CFG_KERN_ADDR		(CFG_FLASH_BASE + CFG_KERNEL_OFFSET)
 
 /* U-Boot environment */
 #define CFG_ENV_SECT_SIZE	CFG_BOOTENV_SIZE

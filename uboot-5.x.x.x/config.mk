@@ -171,6 +171,18 @@ MTK_USB = ON
 RALINK_RW_RF_REG_FUN = OFF
 endif
 
+# SNR-CPE-ME2-SFP: всегда выполнять config_usb_mtk_xhci() (инициализация
+# XHCI PLL) — вендорское ядро KeeneticOS не настраивает PLL само и падает
+# с "clocks are not stable", если загрузчик этого не сделал. USB-стек
+# U-Boot при этом не собирается (MTK_USB остаётся OFF).
+CPPFLAGS += -DCONFIG_USB_XHCI
+
+# SNR-CPE-ME2-SFP: VLAN-матрица MT7530 как у стока ("set LAN/WAN WLLLL",
+# WAN на P0) — без неё свитч не пропускает кадры CPU<->порты и сеть
+# в U-Boot мертва (TFTP/web-recovery). LANWANPartition() вызывается из
+# board.c всегда, макрос лишь выбирает ветку конфигурации.
+CPPFLAGS += -DRALINK_PVLAN_WLLLL
+
 ifeq ($(RALINK_SSO_TEST_FUN),ON)
 CPPFLAGS += -DRALINK_SSO_TEST_FUN
 endif
