@@ -83,7 +83,7 @@ int do_http_upgrade(const ulong size, const int upgrade_type) {
 	if (upgrade_type == WEBFAILSAFE_UPGRADE_TYPE_UBOOT) {
 		// TODO: check signature (AT LEAST - for correct interrupt vector table?)
 		printf("\n\n****************************\n*     U-BOOT UPGRADING     *\n* DO NOT POWER OFF DEVICE! *\n****************************\n\n");
-		return(flash_erase_write(data, CFG_BOOTLOADER_OFFSET, UBOOT_FILE_SIZE_MAX ) );
+		return(flash_erase_write(data, CFG_BOOTLOADER_OFFSET, size ) );
 	} else if (upgrade_type == WEBFAILSAFE_UPGRADE_TYPE_FIRMWARE) {
 		// TODO: check signature (correct image header, data must be larger than header size?)
 		printf("\n\n****************************\n*    FIRMWARE UPGRADING    *\n* DO NOT POWER OFF DEVICE! *\n****************************\n\n");
