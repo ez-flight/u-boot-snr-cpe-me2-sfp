@@ -8,7 +8,10 @@
 </head>
 <body>
 	<div id="m">
-		<h1>U-Boot для MT7621</h1>
+		<div class="hdr">
+			<h1>U-Boot Recovery</h1>
+			<span class="sub">SNR-CPE-ME2-SFP · MT7621</span>
+		</div>
 		<button class="cl bt">U-BOOT</button>
 		<div class="ct">
 			<form method="post" enctype="multipart/form-data">
@@ -37,13 +40,10 @@
 				<input type="submit" value="Записать U-Config">
 			</form>
 		</div>
-		<button class="cl rr">FULL FLASH</button>
+		<button class="cl">ENV</button>
 		<div class="ct">
-			<form method="post" enctype="multipart/form-data">
-				<input type="file" name="fullflash">
-				<input type="submit" value="Записать полный дамп">
-			</form>
-			<div class="i e"><strong>ВНИМАНИЕ!</strong> Запись полного дампа перезаписывает ВСЮ флеш-память (16 МБ), включая U-Boot. Файл должен быть ровно 16777216 байт.</div>
+			<p><a href="/dump/env">Просмотр ENV (U-Config)</a></p>
+			<div class="i w">Только чтение переменных окружения Keenetic (ndmhwid, sernumb, country и др.). Запись отключена: используйте U-Config загрузку или Entware.</div>
 		</div>
 		<button class="cl ir">INITRAMFS</button>
 		<div class="ct">
@@ -78,6 +78,7 @@
 				<li>обновление раздела <b>U-Boot</b> — очень опасная операция и может повредить устройство!</li>
 			</ul>
 		</div>
+		<div class="ftr">UI mod: <a href="https://github.com/ez-flight">github.com/ez-flight</a></div>
 	</div>
 	<script>
 		var coll = document.getElementsByClassName( "cl" );

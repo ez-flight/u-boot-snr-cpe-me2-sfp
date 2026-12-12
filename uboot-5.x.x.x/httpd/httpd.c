@@ -3,9 +3,58 @@
 #include "fs.h"
 #include "fsdata.h"
 
+#include <common.h>
+#include <spi_api.h>
+#include <environment.h>
+#include <malloc.h>
+
 #define STATE_NONE				0		// empty state (waiting for request...)
 #define STATE_FILE_REQUEST		1		// remote host sent GET request
 #define STATE_UPLOAD_REQUEST	2		// remote host sent POST request
+
+// GET /dump/env support: text view of u-boot env block
+static char httpd_env_text[CFG_ENV_SIZE + 256];
+
+// build "var=value\r\n" text from env block in flash; returns text length
+static int httpd_env_build_text(void){
+	ulong crc;
+	const char *src = (const char *)(CFG_FLASH_BASE + CFG_BOOTENV_OFFSET);
+	char *dst = httpd_env_text;
+	char *end = httpd_env_text + sizeof(httpd_env_text) - 4;
+	int i;
+
+	crc = crc32(0, (const unsigned char *)(src + 4), ENV_SIZE);
+
+	if (crc != *(const volatile ulong *)src) {
+		dst += sprintf(dst, "!CRC_ERROR\r\n");
+	} else if (src[4] == 0 || src[4] == (char)0xFF) {
+		dst += sprintf(dst, "!EMPTY\r\n");
+	} else {
+		for (i = 4; i < CFG_ENV_SIZE - 4; i++) {
+			char c = src[i];
+			if (c == 0) {
+				if (src[i + 1] == 0 || i + 1 >= CFG_ENV_SIZE - 4) {
+					break;
+				}
+				*dst++ = '\r';
+				*dst++ = '\n';
+				continue;
+			}
+			if (c == '\r' || c == '\n') {
+				c = ' ';
+			}
+			if (dst >= end) {
+				break;
+			}
+			*dst++ = c;
+		}
+		*dst++ = '\r';
+		*dst++ = '\n';
+	}
+
+	*dst = 0;
+	return (int)(dst - httpd_env_text);
+}
 
 // ASCII characters
 #define ISO_G					0x47	// GET
@@ -210,14 +259,8 @@ static int httpd_findandstore_firstchunk(void){
 									printf( "Upgrade type: U-CONFIG\n" );
 									webfailsafe_upgrade_type = WEBFAILSAFE_UPGRADE_TYPE_UCONFIG;
 								} else {
-									end = (char *)strstr( (char *)start, "name=\"fullflash\"" );
-									if ( end ) {
-										printf( "Upgrade type: FULLFLASH\n" );
-										webfailsafe_upgrade_type = WEBFAILSAFE_UPGRADE_TYPE_FULLFLASH;
-									} else {
-										printf("*** ERROR: input name not found!\n");
-										return(0);
-									}
+									printf("*** ERROR: input name not found!\n");
+									return(0);
 								}
 							}
 						}
@@ -277,11 +320,6 @@ static int httpd_findandstore_firstchunk(void){
 				} else if ( webfailsafe_upgrade_type == WEBFAILSAFE_UPGRADE_TYPE_UCONFIG ) {
 					if ( hs->upload_total != CFG_BOOTENV_SIZE ) {
 						printf( "*** ERROR: wrong U-Config file size, should be %d bytes.\n", CFG_BOOTENV_SIZE );
-						webfailsafe_upload_failed = 1;
-					}
-				} else if ( webfailsafe_upgrade_type == WEBFAILSAFE_UPGRADE_TYPE_FULLFLASH ) {
-					if ( hs->upload_total != (int)CFG_FLASH_SIZE ) {
-						printf( "*** ERROR: wrong full flash dump size, should be %d bytes.\n", CFG_FLASH_SIZE );
 						webfailsafe_upload_failed = 1;
 					}
 				} else if (webfailsafe_upgrade_type == WEBFAILSAFE_UPGRADE_TYPE_FIRMWARE || webfailsafe_upgrade_type == WEBFAILSAFE_UPGRADE_TYPE_INITRAMFS) {
@@ -554,6 +592,20 @@ void httpd_appcall(void){
 					printf("Request for: ");
 					printf("%s\n", &uip_appdata[4]);
 
+					// request for /dump/env (text view of u-boot env)
+					if(strcmp((const char *)&uip_appdata[4], "/dump/env") == 0){
+						int env_len = httpd_env_build_text();
+						httpd_dump_hdr_len = sprintf(httpd_dump_header,
+							"HTTP/1.0 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n",
+							env_len);
+						hs->dataptr = (u8_t *)httpd_env_text;
+						hs->upload = (unsigned int)env_len;
+						httpd_dump_hdr_pending = 1;
+						printf("Dump env as text (%d bytes)\n", env_len);
+						uip_send(httpd_dump_header, httpd_dump_hdr_len);
+						return;
+					}
+
 					// request for /dump/<partition>
 					if(strncmp((const char *)&uip_appdata[4], "/dump/", 6) == 0){
 						const char *pname = (const char *)&uip_appdata[10];
@@ -651,9 +703,16 @@ void httpd_appcall(void){
 					}
 
 					// check for inline commands
-					if ( hs->upload_total < 256 && httpd_inline_commands( end ) >= 0 ) {
-						httpd_post_done( hs, 0, webfailsafe_upload_failed );
-						return;
+					if ( hs->upload_total <= 256 ) {
+						int inline_cmd = httpd_inline_commands( end );
+						if ( inline_cmd > 0 ) {
+							// fully handled, response already sent
+							return;
+						}
+						if ( inline_cmd == 0 ) {
+							httpd_post_done( hs, 0, webfailsafe_upload_failed );
+							return;
+						}
 					}
 
 					// we don't support very small files (< 10 KB)
